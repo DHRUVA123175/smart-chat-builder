@@ -4,20 +4,43 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Bot, ArrowRight, ArrowLeft } from "lucide-react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, Navigate } from "react-router-dom";
+import { useAuth } from "@/hooks/useAuth";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
 
 const Signup = () => {
   const [step, setStep] = useState(1);
-  const navigate = useNavigate();
+  const [loading, setLoading] = useState(false);
+  const { signUp, user } = useAuth();
 
-  const handleFinish = (e: React.FormEvent) => {
+  const [fullName, setFullName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [businessName, setBusinessName] = useState("");
+  const [industry, setIndustry] = useState("");
+  const [useCase, setUseCase] = useState("");
+  const [botName, setBotName] = useState("");
+  const [tone, setTone] = useState("friendly");
+  const [brandColor, setBrandColor] = useState("#6366f1");
+
+  if (user) return <Navigate to="/dashboard" replace />;
+
+  const handleFinish = async (e: React.FormEvent) => {
     e.preventDefault();
-    navigate("/dashboard");
+    setLoading(true);
+    const { error } = await signUp(email, password, fullName);
+    if (error) {
+      toast.error(error.message);
+      setLoading(false);
+      return;
+    }
+    toast.success("Account created! Check your email to confirm, or you may be logged in automatically.");
+    setLoading(false);
   };
 
   return (
     <div className="min-h-screen flex">
-      {/* Left panel */}
       <div className="hidden lg:flex lg:w-1/2 gradient-hero items-center justify-center p-12">
         <div className="max-w-md text-primary-foreground">
           <div className="h-12 w-12 rounded-xl bg-primary-foreground/20 flex items-center justify-center mb-8">
@@ -27,8 +50,6 @@ const Signup = () => {
           <p className="text-primary-foreground/80">
             Set up your AI-powered support agent in just a few steps. No credit card required.
           </p>
-
-          {/* Step indicator */}
           <div className="flex gap-2 mt-8">
             {[1, 2, 3].map((s) => (
               <div key={s} className={`h-2 rounded-full transition-all ${s === step ? "w-8 bg-primary-foreground" : "w-2 bg-primary-foreground/30"}`} />
@@ -37,7 +58,6 @@ const Signup = () => {
         </div>
       </div>
 
-      {/* Right panel */}
       <div className="flex-1 flex items-center justify-center p-8">
         <div className="w-full max-w-sm">
           <div className="flex items-center gap-2 mb-8 lg:hidden">
@@ -54,15 +74,15 @@ const Signup = () => {
               <form onSubmit={(e) => { e.preventDefault(); setStep(2); }} className="space-y-4">
                 <div className="space-y-2">
                   <Label>Full Name</Label>
-                  <Input placeholder="Jane Smith" required />
+                  <Input placeholder="Jane Smith" value={fullName} onChange={(e) => setFullName(e.target.value)} required />
                 </div>
                 <div className="space-y-2">
                   <Label>Email</Label>
-                  <Input type="email" placeholder="you@company.com" required />
+                  <Input type="email" placeholder="you@company.com" value={email} onChange={(e) => setEmail(e.target.value)} required />
                 </div>
                 <div className="space-y-2">
                   <Label>Password</Label>
-                  <Input type="password" placeholder="••••••••" required />
+                  <Input type="password" placeholder="••••••••" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={6} />
                 </div>
                 <Button variant="hero" className="w-full" type="submit">
                   Continue <ArrowRight className="ml-1 h-4 w-4" />
@@ -78,11 +98,11 @@ const Signup = () => {
               <form onSubmit={(e) => { e.preventDefault(); setStep(3); }} className="space-y-4">
                 <div className="space-y-2">
                   <Label>Business Name</Label>
-                  <Input placeholder="Acme Inc." required />
+                  <Input placeholder="Acme Inc." value={businessName} onChange={(e) => setBusinessName(e.target.value)} />
                 </div>
                 <div className="space-y-2">
                   <Label>Industry</Label>
-                  <Select>
+                  <Select value={industry} onValueChange={setIndustry}>
                     <SelectTrigger><SelectValue placeholder="Select industry" /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="saas">SaaS / Software</SelectItem>
@@ -96,7 +116,7 @@ const Signup = () => {
                 </div>
                 <div className="space-y-2">
                   <Label>Primary Use Case</Label>
-                  <Select>
+                  <Select value={useCase} onValueChange={setUseCase}>
                     <SelectTrigger><SelectValue placeholder="Select use case" /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="support">Customer Support</SelectItem>
@@ -124,12 +144,12 @@ const Signup = () => {
               <form onSubmit={handleFinish} className="space-y-4">
                 <div className="space-y-2">
                   <Label>Chatbot Name</Label>
-                  <Input placeholder="Support Assistant" required />
+                  <Input placeholder="Support Assistant" value={botName} onChange={(e) => setBotName(e.target.value)} />
                 </div>
                 <div className="space-y-2">
                   <Label>Tone</Label>
-                  <Select>
-                    <SelectTrigger><SelectValue placeholder="Select tone" /></SelectTrigger>
+                  <Select value={tone} onValueChange={setTone}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="friendly">Friendly</SelectItem>
                       <SelectItem value="professional">Professional</SelectItem>
@@ -141,7 +161,7 @@ const Signup = () => {
                   <Label>Brand Color</Label>
                   <div className="flex gap-3">
                     {["#6366f1", "#8b5cf6", "#3b82f6", "#10b981", "#f59e0b", "#ef4444"].map((c) => (
-                      <button key={c} className="h-8 w-8 rounded-full border-2 border-transparent hover:border-foreground/30 transition-colors" style={{ backgroundColor: c }} type="button" />
+                      <button key={c} className={`h-8 w-8 rounded-full border-2 transition-colors ${brandColor === c ? "border-foreground" : "border-transparent hover:border-foreground/30"}`} style={{ backgroundColor: c }} type="button" onClick={() => setBrandColor(c)} />
                     ))}
                   </div>
                 </div>
@@ -149,8 +169,8 @@ const Signup = () => {
                   <Button variant="outline" className="flex-1" type="button" onClick={() => setStep(2)}>
                     <ArrowLeft className="mr-1 h-4 w-4" /> Back
                   </Button>
-                  <Button variant="hero" className="flex-1" type="submit">
-                    Launch Dashboard <ArrowRight className="ml-1 h-4 w-4" />
+                  <Button variant="hero" className="flex-1" type="submit" disabled={loading}>
+                    {loading ? "Creating..." : "Launch Dashboard"} <ArrowRight className="ml-1 h-4 w-4" />
                   </Button>
                 </div>
               </form>

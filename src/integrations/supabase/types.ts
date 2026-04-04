@@ -14,7 +14,192 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      chatbots: {
+        Row: {
+          avatar_url: string | null
+          brand_color: string | null
+          created_at: string
+          flow_data: Json | null
+          id: string
+          is_live: boolean | null
+          name: string
+          system_prompt: string | null
+          tone: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          avatar_url?: string | null
+          brand_color?: string | null
+          created_at?: string
+          flow_data?: Json | null
+          id?: string
+          is_live?: boolean | null
+          name?: string
+          system_prompt?: string | null
+          tone?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          avatar_url?: string | null
+          brand_color?: string | null
+          created_at?: string
+          flow_data?: Json | null
+          id?: string
+          is_live?: boolean | null
+          name?: string
+          system_prompt?: string | null
+          tone?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      conversations: {
+        Row: {
+          chatbot_id: string
+          created_at: string
+          escalated: boolean | null
+          id: string
+          session_id: string
+          status: string | null
+          updated_at: string
+          visitor_name: string | null
+        }
+        Insert: {
+          chatbot_id: string
+          created_at?: string
+          escalated?: boolean | null
+          id?: string
+          session_id: string
+          status?: string | null
+          updated_at?: string
+          visitor_name?: string | null
+        }
+        Update: {
+          chatbot_id?: string
+          created_at?: string
+          escalated?: boolean | null
+          id?: string
+          session_id?: string
+          status?: string | null
+          updated_at?: string
+          visitor_name?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "conversations_chatbot_id_fkey"
+            columns: ["chatbot_id"]
+            isOneToOne: false
+            referencedRelation: "chatbots"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      knowledge_chunks: {
+        Row: {
+          chatbot_id: string
+          content: string
+          created_at: string
+          id: string
+          source_name: string | null
+          source_type: string | null
+        }
+        Insert: {
+          chatbot_id: string
+          content: string
+          created_at?: string
+          id?: string
+          source_name?: string | null
+          source_type?: string | null
+        }
+        Update: {
+          chatbot_id?: string
+          content?: string
+          created_at?: string
+          id?: string
+          source_name?: string | null
+          source_type?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "knowledge_chunks_chatbot_id_fkey"
+            columns: ["chatbot_id"]
+            isOneToOne: false
+            referencedRelation: "chatbots"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      messages: {
+        Row: {
+          confidence_score: number | null
+          content: string
+          conversation_id: string
+          created_at: string
+          id: string
+          role: string
+        }
+        Insert: {
+          confidence_score?: number | null
+          content: string
+          conversation_id: string
+          created_at?: string
+          id?: string
+          role: string
+        }
+        Update: {
+          confidence_score?: number | null
+          content?: string
+          conversation_id?: string
+          created_at?: string
+          id?: string
+          role?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "messages_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "conversations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      profiles: {
+        Row: {
+          business_name: string | null
+          created_at: string
+          display_name: string | null
+          id: string
+          industry: string | null
+          updated_at: string
+          use_case: string | null
+          user_id: string
+        }
+        Insert: {
+          business_name?: string | null
+          created_at?: string
+          display_name?: string | null
+          id?: string
+          industry?: string | null
+          updated_at?: string
+          use_case?: string | null
+          user_id: string
+        }
+        Update: {
+          business_name?: string | null
+          created_at?: string
+          display_name?: string | null
+          id?: string
+          industry?: string | null
+          updated_at?: string
+          use_case?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never

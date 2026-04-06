@@ -4,7 +4,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Bot, ArrowRight, ArrowLeft } from "lucide-react";
-import { Link, Navigate } from "react-router-dom";
+import { Link, Navigate, useNavigate } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -13,6 +13,7 @@ const Signup = () => {
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(false);
   const { signUp, user } = useAuth();
+  const navigate = useNavigate();
 
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
@@ -35,7 +36,42 @@ const Signup = () => {
       setLoading(false);
       return;
     }
-    toast.success("Account created! Check your email to confirm, or you may be logged in automatically.");
+
+    // Wait for session to be ready, then save profile + create first chatbot
+    const waitForSession = async () => {
+      for (let i = 0; i < 20; i++) {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (session) return session;
+        await new Promise((r) => setTimeout(r, 300));
+      }
+      return null;
+    };
+
+    const session = await waitForSession();
+    if (session) {
+      // Update profile with business info
+      await supabase.from("profiles").update({
+        business_name: businessName || null,
+        industry: industry || null,
+        use_case: useCase || null,
+        display_name: fullName,
+      }).eq("user_id", session.user.id);
+
+      // Create first chatbot if name provided
+      if (botName.trim()) {
+        await supabase.from("chatbots").insert({
+          user_id: session.user.id,
+          name: botName.trim(),
+          tone,
+          brand_color: brandColor,
+        });
+      }
+
+      toast.success("Account created! Welcome to SupportMind AI.");
+      navigate("/dashboard");
+    } else {
+      toast.success("Account created! Please check your email to confirm.");
+    }
     setLoading(false);
   };
 

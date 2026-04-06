@@ -134,17 +134,9 @@ const ChatbotBuilder = () => {
 
   const knowledgeContext = chunks.map((c) => c.content).join("\n\n");
 
+  const widgetUrl = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/widget?id=${id}`;
   const embedCode = `<!-- SupportMind AI Widget -->
-<script>
-  (function(){
-    var s=document.createElement('script');
-    s.src='https://cdn.supportmind.ai/widget.js';
-    s.setAttribute('data-chatbot-id','${id}');
-    s.setAttribute('data-color','${brandColor}');
-    s.async=true;
-    document.body.appendChild(s);
-  })();
-</script>`;
+<script src="${widgetUrl}" async></script>`;
 
   if (isLoading) {
     return (

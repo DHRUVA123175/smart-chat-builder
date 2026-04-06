@@ -12,6 +12,7 @@ import DashboardLayout from "./components/dashboard/DashboardLayout";
 import DashboardHome from "./pages/dashboard/DashboardHome";
 import ChatbotsPage from "./pages/dashboard/ChatbotsPage";
 import ChatbotBuilder from "./pages/dashboard/ChatbotBuilder";
+import ConversationsPage from "./pages/dashboard/ConversationsPage";
 import AnalyticsPage from "./pages/dashboard/AnalyticsPage";
 import BillingPage from "./pages/dashboard/BillingPage";
 import SettingsPage from "./pages/dashboard/SettingsPage";
@@ -41,6 +42,7 @@ const App = () => (
               <Route index element={<DashboardHome />} />
               <Route path="chatbots" element={<ChatbotsPage />} />
               <Route path="chatbots/:id" element={<ChatbotBuilder />} />
+              <Route path="conversations" element={<ConversationsPage />} />
               <Route path="analytics" element={<AnalyticsPage />} />
               <Route path="billing" element={<BillingPage />} />
               <Route path="settings" element={<SettingsPage />} />

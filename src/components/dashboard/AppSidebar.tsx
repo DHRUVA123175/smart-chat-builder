@@ -1,4 +1,4 @@
-import { Bot, LayoutDashboard, MessageSquare, BarChart3, CreditCard, Settings } from "lucide-react";
+import { Bot, LayoutDashboard, MessageSquare, Inbox, BarChart3, CreditCard, Settings } from "lucide-react";
 import { NavLink } from "@/components/NavLink";
 import { useLocation } from "react-router-dom";
 import {
@@ -15,6 +15,7 @@ import {
 const items = [
   { title: "Dashboard", url: "/dashboard", icon: LayoutDashboard },
   { title: "Chatbots", url: "/dashboard/chatbots", icon: MessageSquare },
+  { title: "Conversations", url: "/dashboard/conversations", icon: Inbox },
   { title: "Analytics", url: "/dashboard/analytics", icon: BarChart3 },
   { title: "Billing", url: "/dashboard/billing", icon: CreditCard },
   { title: "Settings", url: "/dashboard/settings", icon: Settings },

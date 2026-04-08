@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from "react";
 import { Bot, Send, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import ReactMarkdown from "react-markdown";
 
 interface Message {
   role: "user" | "assistant";
@@ -44,16 +45,14 @@ const TestChatPanel = ({ systemPrompt, knowledgeContext, botName, brandColor }: 
             "Content-Type": "application/json",
             Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}`,
           },
-          body: JSON.stringify({
-            messages: allMessages,
-            systemPrompt,
-            knowledgeContext,
-          }),
+          body: JSON.stringify({ messages: allMessages, systemPrompt, knowledgeContext }),
         }
       );
 
       if (!resp.ok) {
-        const err = await resp.json();
+        const err = await resp.json().catch(() => ({ error: "Unknown error" }));
+        if (resp.status === 429) throw new Error("Rate limit exceeded. Please wait a moment and try again.");
+        if (resp.status === 402) throw new Error("AI credits exhausted. Please add funds in Settings → Workspace → Usage.");
         throw new Error(err.error || "Failed to get response");
       }
 
@@ -100,7 +99,6 @@ const TestChatPanel = ({ systemPrompt, knowledgeContext, botName, brandColor }: 
 
   return (
     <div className="flex flex-col h-full rounded-xl border bg-card overflow-hidden">
-      {/* Header */}
       <div className="px-4 py-3 flex items-center gap-3" style={{ background: `linear-gradient(135deg, ${brandColor}, ${brandColor}dd)` }}>
         <div className="h-8 w-8 rounded-full bg-white/20 flex items-center justify-center">
           <Bot className="h-5 w-5 text-primary-foreground" />
@@ -109,17 +107,11 @@ const TestChatPanel = ({ systemPrompt, knowledgeContext, botName, brandColor }: 
           <span className="text-primary-foreground font-medium text-sm">{botName || "Test Chat"}</span>
           <p className="text-primary-foreground/70 text-xs">Test your chatbot</p>
         </div>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="ml-auto h-7 w-7 text-primary-foreground/70 hover:text-primary-foreground hover:bg-white/10"
-          onClick={() => setMessages([])}
-        >
+        <Button variant="ghost" size="icon" className="ml-auto h-7 w-7 text-primary-foreground/70 hover:text-primary-foreground hover:bg-white/10" onClick={() => setMessages([])}>
           <X className="h-4 w-4" />
         </Button>
       </div>
 
-      {/* Messages */}
       <div className="flex-1 overflow-y-auto p-4 space-y-3 min-h-[300px] max-h-[500px]">
         {messages.length === 0 && (
           <div className="text-center text-muted-foreground text-sm py-8">
@@ -141,7 +133,13 @@ const TestChatPanel = ({ systemPrompt, knowledgeContext, botName, brandColor }: 
               }`}
               style={msg.role === "user" ? { backgroundColor: brandColor } : undefined}
             >
-              {msg.content}
+              {msg.role === "assistant" ? (
+                <div className="prose prose-sm dark:prose-invert max-w-none [&>p]:mb-1 [&>p:last-child]:mb-0 [&>ul]:mb-1 [&>ol]:mb-1">
+                  <ReactMarkdown>{msg.content}</ReactMarkdown>
+                </div>
+              ) : (
+                msg.content
+              )}
             </div>
           </div>
         ))}
@@ -158,22 +156,9 @@ const TestChatPanel = ({ systemPrompt, knowledgeContext, botName, brandColor }: 
         <div ref={messagesEndRef} />
       </div>
 
-      {/* Input */}
       <div className="p-3 border-t">
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            sendMessage();
-          }}
-          className="flex gap-2"
-        >
-          <Input
-            placeholder="Type a message..."
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            disabled={isLoading}
-            className="text-sm"
-          />
+        <form onSubmit={(e) => { e.preventDefault(); sendMessage(); }} className="flex gap-2">
+          <Input placeholder="Type a message..." value={input} onChange={(e) => setInput(e.target.value)} disabled={isLoading} className="text-sm" />
           <Button type="submit" size="icon" disabled={isLoading || !input.trim()} variant="hero" className="flex-shrink-0">
             <Send className="h-4 w-4" />
           </Button>

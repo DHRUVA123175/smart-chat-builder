@@ -1,14 +1,16 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useConversations, useChatbots } from "@/hooks/useChatbots";
 import { supabase } from "@/integrations/supabase/client";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { MessageSquare, Bot, User, Clock, AlertTriangle, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { format } from "date-fns";
+import ReactMarkdown from "react-markdown";
 
 const ConversationsPage = () => {
+  const queryClient = useQueryClient();
   const { data: conversations = [], isLoading } = useConversations();
   const { data: chatbots = [] } = useChatbots();
   const [selectedConvId, setSelectedConvId] = useState<string | null>(null);
@@ -27,6 +29,24 @@ const ConversationsPage = () => {
     },
     enabled: !!selectedConvId,
   });
+
+  // Real-time: listen for new messages and conversations
+  useEffect(() => {
+    const channel = supabase
+      .channel("conversations-realtime")
+      .on("postgres_changes", { event: "*", schema: "public", table: "conversations" }, () => {
+        queryClient.invalidateQueries({ queryKey: ["conversations"] });
+      })
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, (payload) => {
+        const newMsg = payload.new as any;
+        if (newMsg.conversation_id === selectedConvId) {
+          queryClient.invalidateQueries({ queryKey: ["conv-messages", selectedConvId] });
+        }
+      })
+      .subscribe();
+
+    return () => { supabase.removeChannel(channel); };
+  }, [selectedConvId, queryClient]);
 
   const chatbotMap = Object.fromEntries(chatbots.map((b) => [b.id, b]));
 
@@ -58,12 +78,7 @@ const ConversationsPage = () => {
           <div className="p-3 border-b">
             <div className="relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input
-                placeholder="Search conversations..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="pl-9 text-sm"
-              />
+              <Input placeholder="Search conversations..." value={search} onChange={(e) => setSearch(e.target.value)} className="pl-9 text-sm" />
             </div>
           </div>
           <ScrollArea className="flex-1">
@@ -80,22 +95,15 @@ const ConversationsPage = () => {
                     <button
                       key={conv.id}
                       onClick={() => setSelectedConvId(conv.id)}
-                      className={`w-full text-left p-3 hover:bg-secondary/50 transition-colors ${
-                        selectedConvId === conv.id ? "bg-secondary" : ""
-                      }`}
+                      className={`w-full text-left p-3 hover:bg-secondary/50 transition-colors ${selectedConvId === conv.id ? "bg-secondary" : ""}`}
                     >
                       <div className="flex items-center gap-2 mb-1">
-                        <div
-                          className="h-6 w-6 rounded-md flex items-center justify-center flex-shrink-0"
-                          style={{ backgroundColor: bot?.brand_color || "#6366f1" }}
-                        >
+                        <div className="h-6 w-6 rounded-md flex items-center justify-center flex-shrink-0" style={{ backgroundColor: bot?.brand_color || "#6366f1" }}>
                           <Bot className="h-3 w-3 text-primary-foreground" />
                         </div>
                         <span className="text-sm font-medium truncate flex-1">{bot?.name || "Unknown"}</span>
                         {conv.escalated && (
-                          <Badge variant="destructive" className="text-[10px] px-1.5 py-0">
-                            Escalated
-                          </Badge>
+                          <Badge variant="destructive" className="text-[10px] px-1.5 py-0">Escalated</Badge>
                         )}
                       </div>
                       <div className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -131,10 +139,7 @@ const ConversationsPage = () => {
                   const bot = conv ? chatbotMap[conv.chatbot_id] : null;
                   return (
                     <>
-                      <div
-                        className="h-8 w-8 rounded-lg flex items-center justify-center"
-                        style={{ backgroundColor: bot?.brand_color || "#6366f1" }}
-                      >
+                      <div className="h-8 w-8 rounded-lg flex items-center justify-center" style={{ backgroundColor: bot?.brand_color || "#6366f1" }}>
                         <Bot className="h-4 w-4 text-primary-foreground" />
                       </div>
                       <div>
@@ -155,23 +160,20 @@ const ConversationsPage = () => {
               <ScrollArea className="flex-1 p-4">
                 <div className="space-y-3">
                   {messages.map((msg) => (
-                    <div
-                      key={msg.id}
-                      className={`flex gap-2 ${msg.role === "user" ? "justify-end" : ""}`}
-                    >
+                    <div key={msg.id} className={`flex gap-2 ${msg.role === "user" ? "justify-end" : ""}`}>
                       {msg.role === "assistant" && (
                         <div className="h-7 w-7 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
                           <Bot className="h-4 w-4 text-primary" />
                         </div>
                       )}
-                      <div
-                        className={`rounded-2xl px-4 py-2.5 text-sm max-w-[75%] ${
-                          msg.role === "user"
-                            ? "bg-primary text-primary-foreground rounded-tr-sm"
-                            : "bg-secondary rounded-tl-sm"
-                        }`}
-                      >
-                        {msg.content}
+                      <div className={`rounded-2xl px-4 py-2.5 text-sm max-w-[75%] ${msg.role === "user" ? "bg-primary text-primary-foreground rounded-tr-sm" : "bg-secondary rounded-tl-sm"}`}>
+                        {msg.role === "assistant" ? (
+                          <div className="prose prose-sm dark:prose-invert max-w-none [&>p]:mb-1 [&>p:last-child]:mb-0">
+                            <ReactMarkdown>{msg.content}</ReactMarkdown>
+                          </div>
+                        ) : (
+                          msg.content
+                        )}
                         {msg.role === "assistant" && msg.confidence_score !== null && (
                           <div className={`text-[10px] mt-1 opacity-60 ${msg.confidence_score < 0.7 ? "text-destructive" : ""}`}>
                             Confidence: {(msg.confidence_score * 100).toFixed(0)}%

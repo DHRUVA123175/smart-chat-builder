@@ -3,16 +3,81 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
+
+// Input validation helpers
+function sanitizeString(str: unknown, maxLen: number): string | null {
+  if (typeof str !== "string") return null;
+  return str.trim().slice(0, maxLen);
+}
+
+function isValidUUID(str: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(str);
+}
 
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
   try {
-    const { chatbot_id, session_id, messages, conversation_id } = await req.json();
-    if (!chatbot_id || !session_id || !messages?.length) {
-      return new Response(JSON.stringify({ error: "Missing required fields" }), {
+    // Parse and validate body
+    let body: unknown;
+    try {
+      body = await req.json();
+    } catch {
+      return new Response(JSON.stringify({ error: "Invalid JSON body" }), {
+        status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const { chatbot_id, session_id, messages, conversation_id } = body as Record<string, unknown>;
+
+    // Validate chatbot_id
+    const cleanChatbotId = sanitizeString(chatbot_id, 36);
+    if (!cleanChatbotId || !isValidUUID(cleanChatbotId)) {
+      return new Response(JSON.stringify({ error: "Invalid chatbot_id" }), {
+        status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // Validate session_id
+    const cleanSessionId = sanitizeString(session_id, 128);
+    if (!cleanSessionId || cleanSessionId.length < 8) {
+      return new Response(JSON.stringify({ error: "Invalid session_id" }), {
+        status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // Validate conversation_id if provided
+    const cleanConvId = conversation_id ? sanitizeString(conversation_id, 36) : null;
+    if (cleanConvId && !isValidUUID(cleanConvId)) {
+      return new Response(JSON.stringify({ error: "Invalid conversation_id" }), {
+        status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // Validate messages array
+    if (!Array.isArray(messages) || messages.length === 0 || messages.length > 50) {
+      return new Response(JSON.stringify({ error: "Invalid messages array" }), {
+        status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // Sanitize each message
+    const validRoles = new Set(["user", "assistant"]);
+    const sanitizedMessages = messages
+      .filter((m: unknown) => {
+        if (typeof m !== "object" || m === null) return false;
+        const msg = m as Record<string, unknown>;
+        return validRoles.has(String(msg.role)) && typeof msg.content === "string" && msg.content.length > 0;
+      })
+      .map((m: unknown) => {
+        const msg = m as Record<string, string>;
+        return { role: msg.role, content: msg.content.slice(0, 4000) };
+      });
+
+    if (sanitizedMessages.length === 0) {
+      return new Response(JSON.stringify({ error: "No valid messages" }), {
         status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
@@ -21,10 +86,19 @@ serve(async (req) => {
     const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const supabase = createClient(supabaseUrl, serviceKey);
 
+    // Rate limit: max 10 conversations per session per hour
+    const { data: rateOk } = await supabase.rpc("check_conversation_rate_limit", { p_session_id: cleanSessionId });
+    if (rateOk === false) {
+      return new Response(JSON.stringify({ error: "Rate limit exceeded. Please try again later." }), {
+        status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // Fetch chatbot
     const { data: bot, error: botErr } = await supabase
       .from("chatbots")
       .select("name, system_prompt, tone, is_live")
-      .eq("id", chatbot_id)
+      .eq("id", cleanChatbotId)
       .single();
 
     if (botErr || !bot || !bot.is_live) {
@@ -33,11 +107,12 @@ serve(async (req) => {
       });
     }
 
-    let convId = conversation_id;
+    // Create or validate conversation
+    let convId = cleanConvId;
     if (!convId) {
       const { data: conv, error: convErr } = await supabase
         .from("conversations")
-        .insert({ chatbot_id, session_id, status: "active" })
+        .insert({ chatbot_id: cleanChatbotId, session_id: cleanSessionId, status: "active" })
         .select("id")
         .single();
       if (convErr) {
@@ -47,19 +122,43 @@ serve(async (req) => {
         });
       }
       convId = conv.id;
+    } else {
+      // Verify conversation belongs to this chatbot + session
+      const { data: existing } = await supabase
+        .from("conversations")
+        .select("id")
+        .eq("id", convId)
+        .eq("chatbot_id", cleanChatbotId)
+        .eq("session_id", cleanSessionId)
+        .single();
+      if (!existing) {
+        return new Response(JSON.stringify({ error: "Conversation not found" }), {
+          status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
     }
 
-    const lastUserMsg = messages[messages.length - 1];
+    // Rate limit: max 20 messages per minute per conversation
+    const { data: msgRateOk } = await supabase.rpc("check_message_rate_limit", { p_conversation_id: convId });
+    if (msgRateOk === false) {
+      return new Response(JSON.stringify({ error: "Too many messages. Please slow down." }), {
+        status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // Save user message
+    const lastUserMsg = sanitizedMessages[sanitizedMessages.length - 1];
     if (lastUserMsg?.role === "user") {
       await supabase.from("messages").insert({
         conversation_id: convId, role: "user", content: lastUserMsg.content,
       });
     }
 
+    // Fetch knowledge
     const { data: chunks } = await supabase
       .from("knowledge_chunks")
       .select("content")
-      .eq("chatbot_id", chatbot_id)
+      .eq("chatbot_id", cleanChatbotId)
       .limit(20);
 
     const knowledgeContext = chunks?.map((c) => c.content).join("\n\n") || "";
@@ -91,7 +190,7 @@ Format responses with markdown when helpful. End with [CONFIDENCE: 0.X] on a new
         model: "google/gemini-3-flash-preview",
         messages: [
           { role: "system", content: systemMessage },
-          ...messages.slice(-10),
+          ...sanitizedMessages.slice(-10),
         ],
         stream: true,
       }),
@@ -144,7 +243,7 @@ Format responses with markdown when helpful. End with [CONFIDENCE: 0.X] on a new
 
         if (cleanContent) {
           await supabase.from("messages").insert({
-            conversation_id: convId, role: "assistant", content: cleanContent, confidence_score: confidenceScore,
+            conversation_id: convId, role: "assistant", content: cleanContent.slice(0, 10000), confidence_score: confidenceScore,
           });
           if (confidenceScore !== null && confidenceScore < 0.7) {
             await supabase.from("conversations").update({ escalated: true, status: "escalated" }).eq("id", convId);
@@ -174,7 +273,7 @@ Format responses with markdown when helpful. End with [CONFIDENCE: 0.X] on a new
     });
   } catch (e) {
     console.error("widget-chat error:", e);
-    return new Response(JSON.stringify({ error: e instanceof Error ? e.message : "Unknown error" }), {
+    return new Response(JSON.stringify({ error: "Internal server error" }), {
       status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   }

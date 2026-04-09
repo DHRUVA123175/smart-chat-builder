@@ -19,9 +19,9 @@ const BillingPage = () => {
         </div>
         <div className="flex items-baseline gap-2">
           <span className="text-3xl font-bold">Starter</span>
-          <span className="text-muted-foreground">— $29/mo</span>
+          <span className="text-muted-foreground">— $2/mo</span>
         </div>
-        <p className="text-sm text-muted-foreground mt-1">125 of 500 conversations used this month</p>
+        <p className="text-sm text-muted-foreground mt-1">12 of 50 conversations used this month</p>
       </div>
 
       <div className="grid md:grid-cols-3 gap-4">

@@ -2,9 +2,9 @@ import { Button } from "@/components/ui/button";
 import { Check, CreditCard } from "lucide-react";
 
 const plans = [
-  { name: "Starter", price: "$29", current: true, features: ["1 chatbot", "500 conversations/mo", "Basic analytics"] },
-  { name: "Pro", price: "$79", current: false, features: ["5 chatbots", "5,000 conversations/mo", "Advanced analytics", "Priority support"] },
-  { name: "Agency", price: "$199", current: false, features: ["Unlimited chatbots", "Unlimited conversations", "White-label", "Dedicated support"] },
+  { name: "Starter", price: "$2", current: true, features: ["1 chatbot", "50 conversations/mo", "Basic analytics"] },
+  { name: "Pro", price: "$5", current: false, features: ["3 chatbots", "500 conversations/mo", "Advanced analytics", "Priority support"] },
+  { name: "Business", price: "$15", current: false, features: ["10 chatbots", "2,000 conversations/mo", "White-label", "Dedicated support"] },
 ];
 
 const BillingPage = () => {
@@ -19,9 +19,9 @@ const BillingPage = () => {
         </div>
         <div className="flex items-baseline gap-2">
           <span className="text-3xl font-bold">Starter</span>
-          <span className="text-muted-foreground">— $29/mo</span>
+          <span className="text-muted-foreground">— $2/mo</span>
         </div>
-        <p className="text-sm text-muted-foreground mt-1">125 of 500 conversations used this month</p>
+        <p className="text-sm text-muted-foreground mt-1">12 of 50 conversations used this month</p>
       </div>
 
       <div className="grid md:grid-cols-3 gap-4">

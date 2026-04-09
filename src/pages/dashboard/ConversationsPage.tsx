@@ -28,25 +28,8 @@ const ConversationsPage = () => {
       return data;
     },
     enabled: !!selectedConvId,
+    refetchInterval: 5000, // Poll every 5s for new messages
   });
-
-  // Real-time: listen for new messages and conversations
-  useEffect(() => {
-    const channel = supabase
-      .channel("conversations-realtime")
-      .on("postgres_changes", { event: "*", schema: "public", table: "conversations" }, () => {
-        queryClient.invalidateQueries({ queryKey: ["conversations"] });
-      })
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, (payload) => {
-        const newMsg = payload.new as any;
-        if (newMsg.conversation_id === selectedConvId) {
-          queryClient.invalidateQueries({ queryKey: ["conv-messages", selectedConvId] });
-        }
-      })
-      .subscribe();
-
-    return () => { supabase.removeChannel(channel); };
-  }, [selectedConvId, queryClient]);
 
   const chatbotMap = Object.fromEntries(chatbots.map((b) => [b.id, b]));
 

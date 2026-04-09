@@ -10,7 +10,7 @@ import { format } from "date-fns";
 import ReactMarkdown from "react-markdown";
 
 const ConversationsPage = () => {
-  const queryClient = useQueryClient();
+  const { data: conversations = [], isLoading } = useConversations();
   const { data: conversations = [], isLoading } = useConversations();
   const { data: chatbots = [] } = useChatbots();
   const [selectedConvId, setSelectedConvId] = useState<string | null>(null);

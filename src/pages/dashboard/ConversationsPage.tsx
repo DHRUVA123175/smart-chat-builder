@@ -1,7 +1,7 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useConversations, useChatbots } from "@/hooks/useChatbots";
 import { supabase } from "@/integrations/supabase/client";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { MessageSquare, Bot, User, Clock, AlertTriangle, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -10,7 +10,6 @@ import { format } from "date-fns";
 import ReactMarkdown from "react-markdown";
 
 const ConversationsPage = () => {
-  const queryClient = useQueryClient();
   const { data: conversations = [], isLoading } = useConversations();
   const { data: chatbots = [] } = useChatbots();
   const [selectedConvId, setSelectedConvId] = useState<string | null>(null);
@@ -28,25 +27,8 @@ const ConversationsPage = () => {
       return data;
     },
     enabled: !!selectedConvId,
+    refetchInterval: 5000, // Poll every 5s for new messages
   });
-
-  // Real-time: listen for new messages and conversations
-  useEffect(() => {
-    const channel = supabase
-      .channel("conversations-realtime")
-      .on("postgres_changes", { event: "*", schema: "public", table: "conversations" }, () => {
-        queryClient.invalidateQueries({ queryKey: ["conversations"] });
-      })
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, (payload) => {
-        const newMsg = payload.new as any;
-        if (newMsg.conversation_id === selectedConvId) {
-          queryClient.invalidateQueries({ queryKey: ["conv-messages", selectedConvId] });
-        }
-      })
-      .subscribe();
-
-    return () => { supabase.removeChannel(channel); };
-  }, [selectedConvId, queryClient]);
 
   const chatbotMap = Object.fromEntries(chatbots.map((b) => [b.id, b]));
 

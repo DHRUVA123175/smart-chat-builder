@@ -1,6 +1,7 @@
-import { Bot, LayoutDashboard, MessageSquare, Inbox, BarChart3, CreditCard, Settings } from "lucide-react";
+import { Bot, LayoutDashboard, MessageSquare, Inbox, BarChart3, CreditCard, Settings, Shield } from "lucide-react";
 import { NavLink } from "@/components/NavLink";
 import { useLocation } from "react-router-dom";
+import { useIsAdmin } from "@/hooks/useAdmin";
 import {
   Sidebar,
   SidebarContent,

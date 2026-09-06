@@ -411,6 +411,8 @@ const ChatbotBuilder = () => {
           <div className="sticky top-20">
             <h3 className="font-semibold text-sm mb-3">Live Test</h3>
             <TestChatPanel
+              chatbotId={id}
+              tone={tone}
               systemPrompt={systemPrompt}
               knowledgeContext={knowledgeContext}
               botName={name}

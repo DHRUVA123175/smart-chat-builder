@@ -10,13 +10,15 @@ interface Message {
 }
 
 interface TestChatPanelProps {
+  chatbotId?: string;
+  tone?: string;
   systemPrompt: string;
   knowledgeContext: string;
   botName: string;
   brandColor: string;
 }
 
-const TestChatPanel = ({ systemPrompt, knowledgeContext, botName, brandColor }: TestChatPanelProps) => {
+const TestChatPanel = ({ chatbotId, tone, systemPrompt, knowledgeContext, botName, brandColor }: TestChatPanelProps) => {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -45,7 +47,7 @@ const TestChatPanel = ({ systemPrompt, knowledgeContext, botName, brandColor }: 
             "Content-Type": "application/json",
             Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}`,
           },
-          body: JSON.stringify({ messages: allMessages, systemPrompt, knowledgeContext }),
+          body: JSON.stringify({ messages: allMessages, systemPrompt, knowledgeContext, chatbotId, tone, botName }),
         }
       );
 
